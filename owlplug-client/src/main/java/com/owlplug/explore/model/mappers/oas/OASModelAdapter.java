@@ -18,10 +18,11 @@
 
 package com.owlplug.explore.model.mappers.oas;
 
+import com.owlplug.explore.model.BundleType;
 import com.owlplug.explore.model.PackageBundle;
-import com.owlplug.explore.model.PackageTag;
 import com.owlplug.explore.model.RemotePackage;
 import com.owlplug.explore.model.RemoteSource;
+import com.owlplug.explore.model.mappers.PackageTagMapper;
 import com.owlplug.plugin.model.PluginType;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,13 +69,7 @@ public class OASModelAdapter {
 
     addBundlesToPackage(remotePackage, plugin.getFiles());
 
-    HashSet<PackageTag> tags = new HashSet<>();
-    if (plugin.getTags() != null) {
-      for (String tag : plugin.getTags()) {
-        tags.add(new PackageTag(tag, remotePackage));
-      }
-    }
-    remotePackage.setTags(tags);
+    remotePackage.setTags(PackageTagMapper.toEntities(plugin.getTags(), remotePackage));
 
     return remotePackage;
   }
@@ -90,6 +85,8 @@ public class OASModelAdapter {
     PackageBundle packageBundle = new PackageBundle();
     packageBundle.setDownloadUrl(file.getUrl());
     packageBundle.setDownloadSha256(file.getSha256());
+    packageBundle.setDownloadCount(file.getDownloads());
+    packageBundle.setAttested(file.isAttested());
 
     List<String> targets = new ArrayList<>();
     for (OASFile.System system : file.getSystems()) {
@@ -119,12 +116,14 @@ public class OASModelAdapter {
           continue;
         }
 
-        // Skipping. OwlPlug only supports archives (installer not supported)
-        if (!file.getType().equals("archive")) {
+        // Skipping. Unknown or missing file type (only archives and installers are supported)
+        BundleType bundleType = BundleType.fromOasType(file.getType());
+        if (bundleType == null) {
           continue;
         }
 
         PackageBundle bundle = mapperToEntity(file, remotePackage.getName());
+        bundle.setType(bundleType);
         bundle.setRemotePackage(remotePackage);
         // Position in the unfiltered files array, kept stable so download details can be
         // re-fetched by index from the OAS registry detail endpoint at install time.
@@ -138,6 +137,9 @@ public class OASModelAdapter {
 
   private static List<String> getPluginFormatsFromFileFormats(List<String> fileFormats) {
     HashSet<String> pluginFormats = new HashSet<>();
+    if (fileFormats == null) {
+      return List.of();
+    }
     for (String format : fileFormats) {
       switch (format) {
         case "component" -> pluginFormats.add("au");

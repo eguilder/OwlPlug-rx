@@ -5,8 +5,8 @@ ROOT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 if [ -z "${JAVA_HOME:-}" ]; then
     for candidate in \
-        /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home \
-        /usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home; do
+        /opt/homebrew/opt/openjdk@27/libexec/openjdk.jdk/Contents/Home \
+        /usr/local/opt/openjdk@27/libexec/openjdk.jdk/Contents/Home; do
         if [ -x "$candidate/bin/java" ]; then
             JAVA_HOME=$candidate
             break
@@ -15,7 +15,7 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 
 if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
-    echo "Java 25 was not found. Set JAVA_HOME to a JDK 25 installation." >&2
+    echo "Java 27 was not found. Set JAVA_HOME to a JDK 27 installation." >&2
     exit 1
 fi
 

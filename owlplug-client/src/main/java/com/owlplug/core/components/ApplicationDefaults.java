@@ -70,6 +70,7 @@ public class ApplicationDefaults {
   public final Image abletonLogoImage = new Image(getClass().getResourceAsStream("/icons/ableton-white-16.png"));
   public final Image reaperLogoImage = new Image(getClass().getResourceAsStream("/icons/reaper-white-16.png"));
   public final Image studioOneLogoImage = new Image(getClass().getResourceAsStream("/icons/studioone-white-16.png"));
+  public final Image dawprojectLogoImage = new Image(getClass().getResourceAsStream("/icons/dawproject-white-16.png"));
 
   public final Image pluginPlaceholderImage = new Image(
       getClass().getResourceAsStream("/media/plugin-placeholder.png"));
@@ -121,7 +122,11 @@ public class ApplicationDefaults {
     public static final class Projects {
       public static final String DIRECTORY = "projects.directory";
       public static final String COLLECT_BACKUP_FILES = "projects.collect_backup_files";
+      public static final String PREFERRED_DISPLAY = "projects.preferred_display";
     }
+
+    public static final class Labels {
+      public static final String SHOW_IN_LISTS = "labels.show_in_lists";    }
 
     public static final class Telemetry {
       public static final String ENABLED = "telemetry.enabled";
@@ -180,6 +185,7 @@ public class ApplicationDefaults {
       case ABLETON -> abletonLogoImage;
       case REAPER -> reaperLogoImage;
       case STUDIO_ONE -> studioOneLogoImage;
+      case DAWPROJECT -> dawprojectLogoImage;
     };
   }
 
@@ -206,16 +212,49 @@ public class ApplicationDefaults {
         return "/Library/Audio/Plug-Ins/LV2";
       }
     } else if (runtimePlatform.getOperatingSystem().equals(OperatingSystem.LINUX)) {
+      // Default to user-level directories rather than system-wide ones (e.g. /usr/lib/vst3),
+      // which are package-manager owned and not writable without root privileges.
+      // These paths also match the default search paths of most Linux plugin hosts (e.g. Reaper)
+      // and are documented as standard user-level locations by the VST3 SDK and LV2 spec.
+      String userHome = System.getProperty("user.home");
       if (format.equals(PluginFormat.VST2)) {
-        return "/usr/lib/vst";
+        return Paths.get(userHome, ".vst").toString();
       } else if (format.equals(PluginFormat.VST3)) {
-        return "/usr/lib/vst3";
+        return Paths.get(userHome, ".vst3").toString();
       } else if (format.equals(PluginFormat.LV2)) {
-        return "/usr/lib/lv2";
+        return Paths.get(userHome, ".lv2").toString();
       }
     }
 
     return "/path/to/audio/plugins";
+  }
+
+  /**
+   * Returns the legacy Linux system-wide plugin directory for a given format, used to seed
+   * a default additional scan directory so distro-packaged plugins remain discoverable even
+   * though they are no longer the default install target (see {@link #getDefaultPluginPath}).
+   * Returns null for other operating systems or unsupported formats.
+   *
+   * @param format - plugin format
+   * @return Linux system-wide plugin directory, or null
+   */
+  public String getLinuxSystemPluginPath(PluginFormat format) {
+
+    RuntimePlatform runtimePlatform = runtimePlatformResolver.getCurrentPlatform();
+
+    if (!runtimePlatform.getOperatingSystem().equals(OperatingSystem.LINUX)) {
+      return null;
+    }
+
+    if (format.equals(PluginFormat.VST2)) {
+      return "/usr/lib/vst";
+    } else if (format.equals(PluginFormat.VST3)) {
+      return "/usr/lib/vst3";
+    } else if (format.equals(PluginFormat.LV2)) {
+      return "/usr/lib/lv2";
+    }
+
+    return null;
   }
 
   public Image getDawApplicationImage(DawApplication application) {
@@ -223,6 +262,7 @@ public class ApplicationDefaults {
       case ABLETON -> abletonPlaceholderImage;
       case REAPER -> reaperPlaceholderImage;
       case STUDIO_ONE -> studioOnePlaceholderImage;
+      case DAWPROJECT -> pluginPlaceholderImage;
     };
   }
 

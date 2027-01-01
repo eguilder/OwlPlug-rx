@@ -15,17 +15,14 @@
  * You should have received a copy of the GNU General Public License
  * along with OwlPlug.  If not, see <https://www.gnu.org/licenses/>.
  */
- 
-package com.owlplug.plugin.model;
 
-public interface IDirectory {
+package com.owlplug.explore.repositories;
 
-  String getName();
-  
-  boolean isStale();
-
-  String getDisplayName();
-
-  void setDisplayName(String name);
-
+/**
+ * Number of packages using a tag, for one exact tag spelling.
+ *
+ * @param name  - tag name, as stored
+ * @param count - number of usages
+ */
+public record TagUsage(String name, Long count) {
 }

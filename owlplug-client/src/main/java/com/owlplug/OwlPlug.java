@@ -33,6 +33,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javax.sql.DataSource;
 import org.ehcache.CacheManager;
 import org.ehcache.StateTransitionException;
@@ -127,9 +128,12 @@ public class OwlPlug extends Application {
   public void start(Stage primaryStage) throws Exception {
     double width = 1200;
     double height = 820;
+    double minWidth = 800;
+    double minHeight = 600;
 
     Application.setUserAgentStylesheet(new OwlPlugDarkTheme().getUserAgentStylesheet());
 
+    MainController mainController = context.getBean(MainController.class);
 
     Scene scene = new Scene(rootNode, width, height);
 
@@ -142,12 +146,15 @@ public class OwlPlug extends Application {
     primaryStage.getIcons().add(ApplicationDefaults.owlplugLogo);
     primaryStage.setTitle(ApplicationDefaults.APPLICATION_NAME);
 
+    primaryStage.initStyle(StageStyle.EXTENDED);
     primaryStage.setScene(scene);
     primaryStage.setHeight(height);
     primaryStage.setWidth(width);
-    primaryStage.setMinHeight(height);
-    primaryStage.setMinWidth(width);
+    primaryStage.setMinHeight(minHeight);
+    primaryStage.setMinWidth(minWidth);
     primaryStage.centerOnScreen();
+
+    mainController.setupWindowControls(primaryStage);
 
     primaryStage.show();
 

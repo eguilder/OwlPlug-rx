@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.owlplug.core.model.RuntimePlatform;
 import com.owlplug.core.services.BaseService;
 import com.owlplug.explore.events.RemoteSourceUpdatedEvent;
+import com.owlplug.explore.model.BundleType;
 import com.owlplug.explore.model.PackageBundle;
 import com.owlplug.explore.model.RemotePackage;
 import com.owlplug.explore.model.RemoteSource;
@@ -38,14 +39,20 @@ import com.owlplug.explore.model.search.ExploreCriteriaAdapter;
 import com.owlplug.explore.model.search.ExploreFilterCriteria;
 import com.owlplug.explore.repositories.RemotePackageRepository;
 import com.owlplug.explore.repositories.RemoteSourceRepository;
+import com.owlplug.explore.repositories.TagUsage;
 import com.owlplug.plugin.model.PluginFormat;
 import com.owlplug.plugin.services.PluginService;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -177,16 +184,47 @@ public class ExploreService extends BaseService {
   }
 
   /**
-   * Find the best bundle from a package based on the user current platform.
+   * Find the best bundle from a package based on the user current platform, considering all
+   * bundle types.
    *
    * @param remotePackage - The remote package
    */
   public PackageBundle findBestBundle(RemotePackage remotePackage) {
+    return findBestBundle(remotePackage, EnumSet.allOf(BundleType.class));
+  }
+
+  /**
+   * Find the best bundle from a package based on the user current platform, restricted to the
+   * given bundle types. Archives are preferred over installers since OwlPlug can install them
+   * without user interaction.
+   *
+   * @param remotePackage - The remote package
+   * @param allowedTypes - Bundle types that can be selected
+   * @return the best bundle, or null if no allowed bundle is compatible with the current platform
+   */
+  public PackageBundle findBestBundle(RemotePackage remotePackage, Set<BundleType> allowedTypes) {
+    for (BundleType type : List.of(BundleType.ARCHIVE, BundleType.INSTALLER)) {
+      if (!allowedTypes.contains(type)) {
+        continue;
+      }
+      List<PackageBundle> candidates = remotePackage.getBundles().stream()
+          .filter(bundle -> bundle.getType() == type)
+          .sorted(Comparator.comparingInt(PackageBundle::getOrder))
+          .toList();
+      PackageBundle bundle = findBestPlatformBundle(candidates);
+      if (bundle != null) {
+        return bundle;
+      }
+    }
+    return null;
+  }
+
+  private PackageBundle findBestPlatformBundle(List<PackageBundle> bundles) {
 
     RuntimePlatform runtimePlatform = this.getApplicationDefaults().getRuntimePlatform();
 
     // Look for bundles matching runtimePlatform
-    for (PackageBundle bundle : remotePackage.getBundles()) {
+    for (PackageBundle bundle : bundles) {
       for (String platform : bundle.getTargets()) {
         if (platform.equals(runtimePlatform.getTag())
             || platform.equals(runtimePlatform.getOperatingSystem().getCode())) {
@@ -196,7 +234,7 @@ public class ExploreService extends BaseService {
     }
 
     // Look for bundles compatibles with current runtimePlatform
-    for (PackageBundle bundle : remotePackage.getBundles()) {
+    for (PackageBundle bundle : bundles) {
       for (String platformTag : bundle.getTargets()) {
         for (String compatibleTag : runtimePlatform.getCompatiblePlatformsTags()) {
           if (platformTag.equals(compatibleTag)) {
@@ -349,36 +387,44 @@ public class ExploreService extends BaseService {
     remoteSourceRepository.delete(remoteSource);
   }
 
+  /**
+   * Returns true if the bundle installation folder can be determined automatically.
+   * This is only the case when exactly one of the bundle formats is enabled. With several
+   * enabled formats, each one may require a different directory layout (e.g. AU must be
+   * installed flat), so the target directory must be chosen by the user.
+   *
+   * @param bundle - bundle to install
+   * @return true if the installation folder can be determined
+   */
   public boolean canDeterminateBundleInstallFolder(PackageBundle bundle) {
-
-    List<PluginFormat> formats = filterEnabledFormats(bundle.getFormats());
-    if (formats.size() == 1) {
-      return true;
-    } else if (formats.size() > 1) {
-      List<String> paths = new ArrayList<>();
-      for (PluginFormat format : formats) {
-        paths.add(this.pluginService.getPrimaryPluginPathByFormat(format));
-      }
-      // check if all path are equals
-      return paths.stream().allMatch(s -> s.equals(paths.get(0)));
-    }
-
-    return false;
+    return filterEnabledFormats(bundle.getFormats()).size() == 1;
   }
 
   /**
    * Returns the bundle installation folder based on the plugin format.
-   * Multiple formats can be embedded in the same bundle, in this case
-   * an arbitrary path will be selected between formats.
+   * Must only be called when {@link #canDeterminateBundleInstallFolder(PackageBundle)}
+   * returns true.
    *
    * @param bundle - bundle to install
    * @return path to install directory
    */
   public String getBundleInstallFolder(PackageBundle bundle) {
 
-    PluginFormat format = filterEnabledFormats(bundle.getFormats()).getFirst();
+    PluginFormat format = getBundleInstallFormat(bundle);
     return pluginService.getPrimaryPluginPathByFormat(format);
 
+  }
+
+  /**
+   * Returns the plugin format used to determine the bundle installation folder.
+   * Must only be called when {@link #canDeterminateBundleInstallFolder(PackageBundle)}
+   * returns true.
+   *
+   * @param bundle - bundle to install
+   * @return plugin format
+   */
+  public PluginFormat getBundleInstallFormat(PackageBundle bundle) {
+    return filterEnabledFormats(bundle.getFormats()).getFirst();
   }
 
   private List<PluginFormat> filterEnabledFormats(List<String> formats) {
@@ -399,5 +445,40 @@ public class ExploreService extends BaseService {
    */
   public List<String> getDistinctCreators() {
     return remotePackageRepository.findDistinctCreators();
+  }
+
+  /**
+   * Returns all distinct package tags, most used first. Tags are compared ignoring case and
+   * surrounding whitespace, each tag is returned with its most frequent spelling.
+   *
+   * @return list of tags
+   */
+  public List<String> getDistinctTags() {
+    // Usage count of each trimmed spelling, grouped by case-insensitive tag key.
+    Map<String, Map<String, Long>> spellingsByTag = new HashMap<>();
+    for (TagUsage usage : remotePackageRepository.findTagUsages()) {
+      String spelling = usage.name().trim();
+      spellingsByTag.computeIfAbsent(spelling.toLowerCase(Locale.ROOT), k -> new HashMap<>())
+          .merge(spelling, usage.count(), Long::sum);
+    }
+
+    // Most frequent spelling first, ties broken by natural order to keep a stable display
+    Comparator<Map.Entry<String, Long>> mostFrequentSpelling = Map.Entry.<String, Long>comparingByValue()
+        .reversed().thenComparing(Map.Entry.comparingByKey());
+
+    record RankedTag(String name, long count) { }
+
+    List<RankedTag> rankedTags = new ArrayList<>();
+    for (Map<String, Long> spellings : spellingsByTag.values()) {
+      String name = spellings.entrySet().stream().min(mostFrequentSpelling).orElseThrow().getKey();
+      long count = spellings.values().stream().mapToLong(Long::longValue).sum();
+      rankedTags.add(new RankedTag(name, count));
+    }
+
+    return rankedTags.stream()
+        .sorted(Comparator.comparingLong(RankedTag::count).reversed()
+            .thenComparing(RankedTag::name, String.CASE_INSENSITIVE_ORDER))
+        .map(RankedTag::name)
+        .toList();
   }
 }

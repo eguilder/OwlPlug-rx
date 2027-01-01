@@ -19,10 +19,15 @@
 package com.owlplug.project.ui;
 
 import com.owlplug.core.components.ApplicationDefaults;
+import com.owlplug.core.services.LabelService;
+import com.owlplug.core.ui.DirectoryNameView;
+import com.owlplug.core.ui.LabelBadgeView;
 import com.owlplug.project.model.DawPlugin;
 import com.owlplug.project.model.DawProject;
 import com.owlplug.project.model.LookupResult;
+import com.owlplug.project.model.ProjectDirectory;
 import java.util.List;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeCell;
 import javafx.scene.image.ImageView;
@@ -32,9 +37,11 @@ import org.kordamp.ikonli.javafx.FontIcon;
 public class ProjectTreeCell extends TreeCell<Object> {
 
   private ApplicationDefaults applicationDefaults;
+  private LabelService labelService;
 
-  public ProjectTreeCell(ApplicationDefaults applicationDefaults) {
+  public ProjectTreeCell(ApplicationDefaults applicationDefaults, LabelService labelService) {
     this.applicationDefaults = applicationDefaults;
+    this.labelService = labelService;
   }
 
   @Override
@@ -48,6 +55,7 @@ public class ProjectTreeCell extends TreeCell<Object> {
       if (item instanceof DawProject project) {
         setText(null);
         HBox hbox = new HBox(10);
+        hbox.setAlignment(Pos.CENTER_LEFT);
         ImageView icon = new ImageView(applicationDefaults.getDAWApplicationIcon(project.getApplication()));
         hbox.getChildren().add(icon);
         Label label = new Label(project.getName());
@@ -69,7 +77,25 @@ public class ProjectTreeCell extends TreeCell<Object> {
           backupLabel.getStyleClass().add("label-warning");
           hbox.getChildren().add(backupLabel);
         }
+        if (labelService.isShowInLists() && project.getFootprint() != null) {
+          // Grouped in their own container so badges are spaced like in the plugin list (4px),
+          // independently of the wider spacing between the other cell elements
+          HBox labelsBox = new HBox(4);
+          labelsBox.setAlignment(Pos.CENTER_LEFT);
+          labelsBox.getChildren().addAll(LabelBadgeView.of(project.getFootprint().getLabels()));
+          hbox.getChildren().add(labelsBox);
+        }
 
+        setGraphic(hbox);
+      } else if (item instanceof ProjectDirectory directory) {
+        setText(null);
+        HBox hbox = new HBox(5);
+        hbox.setAlignment(Pos.CENTER_LEFT);
+        hbox.getChildren().add(new FontIcon(directory.isRootDirectory() ? "mdi2f-folder-search" : "mdi2f-folder"));
+        hbox.getChildren().add(new DirectoryNameView(directory));
+        Label countLabel = new Label("(" + directory.getProjects().size() + ")");
+        countLabel.getStyleClass().add("label-disabled");
+        hbox.getChildren().add(countLabel);
         setGraphic(hbox);
       } else {
         setText(item.toString());

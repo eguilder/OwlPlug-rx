@@ -18,7 +18,6 @@
  
 package com.owlplug.explore.model;
 
-import com.owlplug.plugin.model.PluginFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
@@ -58,6 +57,16 @@ public class PackageBundle {
   @Column(name = "bundle_order")
   @ColumnDefault("0")
   private int order;
+  @ColumnDefault("0")
+  private int downloadCount;
+  @ColumnDefault("false")
+  private boolean attested;
+  // ColumnDefault backfills rows created before installer support, which were all archives.
+  @Enumerated(EnumType.STRING)
+  @Column(name = "bundle_type")
+  @ColumnDefault("'ARCHIVE'")
+  private BundleType type = BundleType.ARCHIVE;
+
   @ElementCollection(fetch = FetchType.EAGER)
   @BatchSize(size = 100)
   private List<String> targets;
@@ -157,5 +166,33 @@ public class PackageBundle {
 
   public void setFormats(List<String> formats) {
     this.formats = formats;
+  }
+
+  public int getDownloadCount() {
+    return downloadCount;
+  }
+
+  public void setDownloadCount(int downloadCount) {
+    this.downloadCount = downloadCount;
+  }
+
+  public boolean isAttested() {
+    return attested;
+  }
+
+  public void setAttested(boolean attested) {
+    this.attested = attested;
+  }
+
+  public BundleType getType() {
+    return type;
+  }
+
+  public void setType(BundleType type) {
+    this.type = type;
+  }
+
+  public boolean isInstaller() {
+    return type == BundleType.INSTALLER;
   }
 }

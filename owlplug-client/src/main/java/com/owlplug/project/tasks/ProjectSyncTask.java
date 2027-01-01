@@ -22,10 +22,13 @@ import com.owlplug.core.tasks.AbstractTask;
 import com.owlplug.core.tasks.TaskResult;
 import com.owlplug.core.utils.FileUtils;
 import com.owlplug.project.model.DawProject;
+import com.owlplug.project.model.ProjectFootprint;
 import com.owlplug.project.repositories.DawProjectRepository;
+import com.owlplug.project.repositories.ProjectFootprintRepository;
 import com.owlplug.project.tasks.discovery.ProjectExplorer;
 import com.owlplug.project.tasks.discovery.ProjectExplorerException;
 import com.owlplug.project.tasks.discovery.ableton.AbletonProjectExplorer;
+import com.owlplug.project.tasks.discovery.dawproject.DawprojectProjectExplorer;
 import com.owlplug.project.tasks.discovery.reaper.ReaperProjectExplorer;
 import com.owlplug.project.tasks.discovery.studioone.StudioOneProjectExplorer;
 import com.owlplug.recipe.repositories.RecipeRepository;
@@ -47,14 +50,17 @@ public class ProjectSyncTask extends AbstractTask {
   private boolean hasParseErrors = false;
   private final DawProjectRepository projectRepository;
   private final RecipeRepository recipeRepository;
+  private final ProjectFootprintRepository projectFootprintRepository;
   private final List<String> projectDirectories;
   private final boolean collectBackupFiles;
 
   public ProjectSyncTask(DawProjectRepository projectRepository,
                          RecipeRepository recipeRepository,
+                         ProjectFootprintRepository projectFootprintRepository,
                          List<String> projectDirectories,
                          boolean collectBackupFiles) {
     this.projectRepository = projectRepository;
+    this.projectFootprintRepository = projectFootprintRepository;
     this.recipeRepository = recipeRepository;
     this.projectDirectories = projectDirectories;
     this.collectBackupFiles = collectBackupFiles;
@@ -94,7 +100,8 @@ public class ProjectSyncTask extends AbstractTask {
     List<ProjectExplorer> explorers = List.of(
         new AbletonProjectExplorer(),
         new ReaperProjectExplorer(),
-        new StudioOneProjectExplorer()
+        new StudioOneProjectExplorer(),
+        new DawprojectProjectExplorer()
     );
 
     for (File file : filteredFiles) {
@@ -111,6 +118,11 @@ public class ProjectSyncTask extends AbstractTask {
             DawProject project = explorer.explore(file);
             if (project != null) {
               project.setBackup(isBackup);
+              ProjectFootprint footprint = projectFootprintRepository.findByPath(project.getPath());
+              if (footprint == null) {
+                footprint = projectFootprintRepository.saveAndFlush(new ProjectFootprint(project.getPath()));
+              }
+              project.setFootprint(footprint);
               upsertProject(project, existingProjects);
               synchronizedProjectPaths.add(project.getPath());
             }
@@ -142,6 +154,7 @@ public class ProjectSyncTask extends AbstractTask {
       return;
     }
 
+    existingProject.setFootprint(project.getFootprint());
     existingProject.setApplication(project.getApplication());
     existingProject.setAppFullName(project.getAppFullName());
     existingProject.setCreatedAt(project.getCreatedAt());

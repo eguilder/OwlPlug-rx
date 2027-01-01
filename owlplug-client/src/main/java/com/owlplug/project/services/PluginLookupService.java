@@ -54,7 +54,8 @@ public class PluginLookupService extends BaseService {
     lookup.setDawPlugin(projectPlugin);
     lookup.setResult(LookupResult.MISSING);
 
-    if (projectPlugin.getName() == null || projectPlugin.getFormat() == null) {
+    if (projectPlugin.getName() == null || projectPlugin.getName().isBlank()
+            || projectPlugin.getFormat() == null) {
       return lookup;
     }
 
