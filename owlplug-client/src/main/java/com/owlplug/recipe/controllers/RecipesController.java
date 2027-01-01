@@ -61,6 +61,8 @@ public class RecipesController extends BaseController {
   private ProjectService projectService;
 
   @FXML
+  private TextField recipeSearchTextField;
+  @FXML
   private TextField newRecipeNameTextField;
   @FXML
   private Button createRecipeButton;
@@ -115,6 +117,7 @@ public class RecipesController extends BaseController {
 
     createRecipeButton.setOnAction(e -> createRecipe());
     newRecipeNameTextField.setOnAction(e -> createRecipe());
+    recipeSearchTextField.textProperty().addListener(e -> refresh());
     saveRecipeButton.setOnAction(e -> saveSelectedRecipe());
     deleteRecipeButton.setOnAction(e -> deleteSelectedRecipe());
     addPluginButton.setOnAction(e -> addSelectedPlugin());
@@ -139,6 +142,7 @@ public class RecipesController extends BaseController {
 
     List<Recipe> recipes = recipeService.getAllRecipes().stream()
         .sorted(Comparator.comparing(this::recipeName, String.CASE_INSENSITIVE_ORDER))
+        .filter(recipe -> contains(recipeName(recipe), recipeSearchTextField.getText()))
         .collect(Collectors.toList());
     recipeListView.setItems(FXCollections.observableList(recipes));
 

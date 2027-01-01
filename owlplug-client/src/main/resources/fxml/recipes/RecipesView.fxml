@@ -19,6 +19,8 @@
             fx:controller="com.owlplug.recipe.controllers.RecipesController">
     <top>
         <HBox alignment="CENTER_LEFT" prefHeight="40.0" spacing="5">
+            <TextField fx:id="recipeSearchTextField" prefHeight="27.0" prefWidth="240.0"
+                       promptText="Search recipes"/>
             <TextField fx:id="newRecipeNameTextField" prefHeight="27.0" prefWidth="240.0" promptText="New recipe"/>
             <Button fx:id="createRecipeButton" text="Create"/>
         </HBox>
